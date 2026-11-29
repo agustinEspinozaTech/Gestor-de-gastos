@@ -368,6 +368,15 @@ class Store {
     }
   }
 
+  async toggleItemPayment(itemId) {
+    const current = this.state.items.find(it => it.id === itemId);
+    if (!current) return null;
+
+    const next = !current.isPaid;
+    await this.updateItem(itemId, { isPaid: next });
+    return this.state.error ? null : next;
+  }
+
   async removeItem(itemId) {
     this.setError("");
     this.setInfo("");

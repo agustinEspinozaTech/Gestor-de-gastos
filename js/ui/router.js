@@ -1,15 +1,17 @@
 /**
  * Responsabilidad: router hash simple.
- * - Rutas: #/login, #/home, #/daily
- * - Soporta guard de auth
+ * - Rutas por vista: /login, /home, /expenses, /shopping, /daily, /household
+ * - Guard de autenticación y scroll al inicio en cada cambio de vista
  */
 
 import { getSession } from "../storage/localSession.js";
 
+const PROTECTED = ["/home", "/expenses", "/shopping", "/daily", "/household", "/reserves"];
+
 export class Router {
   constructor({ root, routes }) {
     this.root = root;
-    this.routes = routes; // { "/login": fn, "/home": fn, "/daily": fn }
+    this.routes = routes;
     this.onRouteChange = this.onRouteChange.bind(this);
   }
 
@@ -23,6 +25,7 @@ export class Router {
   }
 
   navigate(path) {
+    if (this.getPath() === path) return;
     window.location.hash = `#${path}`;
   }
 
@@ -34,22 +37,21 @@ export class Router {
 
   async onRouteChange() {
     const path = this.getPath();
+    const isAuth = !!getSession();
 
-    const session = getSession();
-    const isAuth = !!session;
-
-    // Guard: si no hay sesión, enviar a login
-    if (!isAuth && (path === "/home" || path === "/daily")) {
+    if (!isAuth && PROTECTED.includes(path)) {
       this.navigate("/login");
       return;
     }
-    // Si hay sesión y pide login, mandar a home
     if (isAuth && path === "/login") {
       this.navigate("/home");
       return;
     }
 
-    const handler = this.routes[path] || this.routes["/login"];
+    const fallback = isAuth ? "/home" : "/login";
+    const handler = this.routes[path] || this.routes[fallback];
+
+    window.scrollTo({ top: 0, behavior: "auto" });
     this.root.innerHTML = "";
     await handler(this.root, this);
   }

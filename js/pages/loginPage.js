@@ -1,56 +1,37 @@
 /**
  * Responsabilidad: pantalla de login/registro.
- * - Dos tabs: Crear usuario / Iniciar sesión
- * - Validación simple
- * - Mensajes claros
+ * - Dos tabs: Iniciar sesión / Crear usuario
+ * - Layout centrado, separado del shell de las vistas autenticadas
  */
 
 import { store } from "../state/store.js";
-import { el, button, input, field, card, tabs, errorBox, notice, skeletonLines, showToast } from "../ui/components.js";
+import { el, button, input, field, card, tabs, errorBox, notice, showToast } from "../ui/components.js";
+import { icon } from "../ui/icons.js";
+
+const TABS = [
+  { key: "login", label: "Iniciar sesión" },
+  { key: "register", label: "Crear usuario" }
+];
 
 export async function renderLoginPage(root, router) {
-  let activeTab = "login"; // "login" | "register"
-  let regMode = "new"; // "new" | "join"
+  let activeTab = "login";
+  let regMode = "new";
 
-  const wrapper = el("div", { class: "grid" });
-
-  const header = el("div", { class: "topbar" }, [
-    el("div", { class: "brand" }, [
-      el("h1", { text: "Gastos en pareja" }),
-      el("div", { class: "sub", text: "Control mensual compartido, simple y rápido" })
-    ]),
-    el("div", { class: "actions" }, [
-      button("Ir a Home", {
-        variant: "ghost",
-        onClick: () => router.navigate("/home")
-      })
-    ])
-  ]);
-
-  const hint = notice("Configurá tu Base ID y token en js/config.js. Si ya lo hiciste, podés crear tu usuario o iniciar sesión.");
+  root.innerHTML = "";
 
   const stateBox = el("div");
+  const panel = el("div");
 
   function renderState() {
-    const st = store.state;
     stateBox.innerHTML = "";
-    if (st.error) stateBox.appendChild(errorBox(st.error));
-    else if (st.loading) stateBox.appendChild(card([skeletonLines(4)]));
+    if (store.state.error) stateBox.appendChild(errorBox(store.state.error));
   }
 
   const tabsEl = tabs({
     active: activeTab,
-    items: [
-      { key: "login", label: "Iniciar sesión" },
-      { key: "register", label: "Crear usuario" }
-    ],
-    onChange: (k) => {
-      activeTab = k;
-      redraw();
-    }
+    items: TABS,
+    onChange: (key) => { activeTab = key; redraw(); }
   });
-
-  const panel = el("div");
 
   function loginForm() {
     const email = input({ placeholder: "tu@email.com", type: "email", autocomplete: "email" });
@@ -59,10 +40,7 @@ export async function renderLoginPage(root, router) {
     const form = el("form", { class: "form" }, [
       field("Email", email),
       field("Pin (4 a 6 dígitos)", pin),
-      button("Ingresar", {
-        variant: "primary wide",
-        type: "submit"
-      })
+      button("Ingresar", { variant: "primary wide", iconName: "arrow", type: "submit" })
     ]);
 
     form.addEventListener("submit", async (e) => {
@@ -76,47 +54,41 @@ export async function renderLoginPage(root, router) {
     });
 
     return card([
-      el("div", { class: "section-title" }, [
+      el("div", { class: "section-head" }, [
         el("h2", { text: "Ingresar" }),
-        el("small", { text: "Email + pin" })
+        el("span", { class: "section-meta", text: "Email + pin" })
       ]),
       form
     ]);
   }
 
   function registerForm() {
-    const name = input({ placeholder: "Nombre", type: "text", autocomplete: "name" });
+    const name = input({ placeholder: "Nombre", autocomplete: "name" });
     const email = input({ placeholder: "tu@email.com", type: "email", autocomplete: "email" });
     const pin = input({ placeholder: "1234", type: "password", inputMode: "numeric", autocomplete: "new-password" });
-
-    const joinCode = input({ placeholder: "Código de hogar", type: "text", autocomplete: "off" });
+    const joinCode = input({ placeholder: "Código de hogar", autocomplete: "off" });
 
     const modeSelect = el("select", { class: "select" }, [
       el("option", { value: "new", text: "Crear hogar nuevo" }),
       el("option", { value: "join", text: "Unirme a un hogar existente" })
     ]);
     modeSelect.value = regMode;
+
+    const joinField = field("Código de hogar", joinCode, "Pedile el código a tu pareja.");
+    joinField.hidden = regMode !== "join";
+
     modeSelect.addEventListener("change", () => {
       regMode = modeSelect.value;
-      redraw();
+      joinField.hidden = regMode !== "join";
     });
 
-    const formKids = [
+    const form = el("form", { class: "form" }, [
       field("Nombre", name),
       field("Email", email),
       field("Pin (4 a 6 dígitos)", pin, "Se guarda tal cual (simple, sin seguridad avanzada)."),
-      field("Hogar", modeSelect)
-    ];
-
-    if (regMode === "join") {
-      formKids.push(field("Código de hogar", joinCode, "Pedile el código a tu pareja."));
-    } else {
-      formKids.push(notice("Al crear hogar nuevo se genera un código compartido. Luego podés pasárselo a tu pareja."));
-    }
-
-    const form = el("form", { class: "form" }, [
-      ...formKids,
-      button("Crear usuario", { variant: "good wide", type: "submit" })
+      field("Hogar", modeSelect),
+      joinField,
+      button("Crear usuario", { variant: "good wide", iconName: "check", type: "submit" })
     ]);
 
     form.addEventListener("submit", async (e) => {
@@ -136,9 +108,9 @@ export async function renderLoginPage(root, router) {
     });
 
     return card([
-      el("div", { class: "section-title" }, [
+      el("div", { class: "section-head" }, [
         el("h2", { text: "Crear usuario" }),
-        el("small", { text: "Alta rápida" })
+        el("span", { class: "section-meta", text: "Alta rápida" })
       ]),
       form
     ]);
@@ -147,22 +119,34 @@ export async function renderLoginPage(root, router) {
   function redraw() {
     panel.innerHTML = "";
     panel.appendChild(activeTab === "login" ? loginForm() : registerForm());
+    for (const btn of tabsEl.querySelectorAll(".tab")) {
+      const isActive = btn.textContent === TABS.find(t => t.key === activeTab).label;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    }
   }
 
-  // Subscribirse a cambios del store para reflejar estado
-  const unsub = store.subscribe(() => renderState());
+  const brand = el("div", { class: "auth-brand" }, [
+    el("div", { class: "logo-mark big" }, [icon("wallet")]),
+    el("h1", { text: "Gastos en pareja" }),
+    el("p", { text: "Control mensual compartido, simple y rápido" })
+  ]);
 
-  wrapper.appendChild(header);
-  wrapper.appendChild(hint);
-  wrapper.appendChild(tabsEl);
-  wrapper.appendChild(stateBox);
-  wrapper.appendChild(panel);
+  const authCard = el("div", { class: "auth-card" }, [
+    brand,
+    tabsEl,
+    stateBox,
+    panel
+  ]);
+
+  root.appendChild(el("div", { class: "auth-shell" }, [
+    authCard,
+    el("p", { class: "auth-foot", text: "Organizen los gastos del mes, juntos." })
+  ]));
 
   redraw();
   renderState();
 
-  root.appendChild(wrapper);
-
-  // Cleanup si alguna vez se necesitara (router simple no lo llama, pero queda correcto)
+  const unsub = store.subscribe(renderState);
   root._cleanup = () => unsub();
 }
